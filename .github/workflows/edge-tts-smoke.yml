@@ -22,6 +22,7 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 1 --timeout 15 edge-tts==7.4.1 mutagen
           mkdir -p output
           python -m pip show edge-tts > output/version.txt
+          python -c 'import asyncio,json,edge_tts; v=asyncio.run(edge_tts.list_voices()); z=[x for x in v if x["Locale"].lower().startswith("zh-")]; print(json.dumps({"total":len(v),"chinese":z},ensure_ascii=False,indent=2))' | tee output/voice_catalog.json
           for voice in Yunxi Yunyang; do
             timeout 50s edge-tts --voice "zh-CN-${voice}Neural" --text '你有没有想过，为什么很多互联网产品，明明免费，却能赚那么多钱？其实早在近两百年前，就有人想明白了这件事。' --write-media "output/${voice}.mp3" --write-subtitles "output/${voice}.srt"
             test -s "output/${voice}.mp3"
