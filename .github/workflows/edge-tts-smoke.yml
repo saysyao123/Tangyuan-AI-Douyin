@@ -1,4 +1,4 @@
-name: Edge TTS smoke test
+name: Public media fetch test
 on:
   pull_request:
     branches: [main]
@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 jobs:
-  synthesize:
+  assets:
     if: github.head_ref == 'test/edge-tts-smoke-20261130'
     runs-on: ubuntu-latest
     timeout-minutes: 4
@@ -15,23 +15,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install and synthesize
-        shell: bash
+      - name: Fetch public source assets
         run: |
-          set -euo pipefail
-          python -m pip install --disable-pip-version-check --retries 1 --timeout 15 edge-tts==7.4.1 mutagen
           mkdir -p output
-          python -m pip show edge-tts > output/version.txt
-          for voice in Yunxi; do
-            timeout 50s edge-tts --voice "zh-CN-${voice}Neural" --rate=-5% --text '为什么有些生意，明明赔钱卖东西，却能赚大钱？一八三三年，纽约的主流报纸，一份卖六美分。二十三岁的印刷商本杰明戴伊，却把自己的太阳报，卖到了一美分。他印得越多，亏得越多。可他的目标，根本不是靠卖报赚钱。低价报纸吸引了大量读者，而读者的注意力，又可以卖给广告商。创办第一年，广告收入就超过了卖报的亏损。到了次年年底，太阳报宣称每天发行五千份，成为纽约第一大报。今天，免费软件和短视频平台，也可以采用类似的商业逻辑。当你不再为内容付出金钱，你的注意力，可能就是这门生意里真正的商品。' --write-media "output/${voice}.mp3" --write-subtitles "output/${voice}.srt"
-            test -s "output/${voice}.mp3"
-            test -s "output/${voice}.srt"
-            python -c 'import json,sys,os; from mutagen.mp3 import MP3; p=sys.argv[1]; a=MP3(p); assert a.info.length > 0; print(json.dumps({"duration":a.info.length,"size":os.path.getsize(p),"sample_rate":a.info.sample_rate}))' "output/${voice}.mp3" | tee "output/${voice}.json"
-          done
+          curl -fL --max-time 30 -A 'TangyuanVideoResearch/1.0 (public historical media)' 'https://upload.wikimedia.org/wikipedia/commons/1/1a/New_York_Wall_Street_1834.jpg' -o output/wall1834.jpg || true
+          curl -fL --max-time 45 'https://videos.pexels.com/video-files/6279142/6279142-uhd_3840_2160_30fps.mp4' -o /tmp/phone.mp4 || true
+          if [ -s /tmp/phone.mp4 ]; then
+            python -m pip install --retries 1 imageio-ffmpeg
+            FFMPEG=$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')
+            "$FFMPEG" -hide_banner -loglevel error -y -i /tmp/phone.mp4 -t 6 -vf scale=1280:-2 -an -c:v libx264 -preset fast -crf 21 output/phone.mp4
+          fi
+          ls -lh output
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: attention-merchants-001
+          name: attention-public-media
           path: output/
-          retention-days: 3
+          retention-days: 1
           if-no-files-found: warn
