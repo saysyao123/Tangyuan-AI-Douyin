@@ -1,0 +1,88 @@
+name: THVF RC2 word-boundary voice regression
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths: ['.github/workflows/thvf-rc2-voice.yml']
+permissions:
+  contents: read
+jobs:
+  voice:
+    if: github.head_ref == 'test/thvf-rc2-voice-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install and run isolated voice module
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --retries 1 --timeout 15 edge-tts==7.4.1 mutagen
+          cat > tts.py <<'PY'
+          import asyncio, json, hashlib, pathlib, sys, re, unicodedata
+          import edge_tts
+          from mutagen.mp3 import MP3
+          from importlib.metadata import version
+          def norm(s):
+              return ''.join(c for c in unicodedata.normalize('NFKC',s) if c.isalnum())
+          def stamp(t):
+              ms=round(t*1000); h,ms=divmod(ms,3600000); m,ms=divmod(ms,60000); s,ms=divmod(ms,1000)
+              return f'{h:02d}:{m:02d}:{s:02d},{ms:03d}'
+          async def main():
+              src=pathlib.Path(sys.argv[1]); out=pathlib.Path(sys.argv[2]); out.mkdir(parents=True,exist_ok=True)
+              lines=[s.strip() for s in src.read_text(encoding='utf-8').splitlines() if s.strip()]
+              text=''.join(lines); voice='zh-CN-YunxiNeural'; rate='-5%'
+              for attempt in range(2):
+                  words=[]
+                  try:
+                      with (out/'voice.tmp').open('wb') as f:
+                          async for ch in edge_tts.Communicate(text,voice,rate=rate,boundary='WordBoundary').stream():
+                              if ch['type']=='audio': f.write(ch['data'])
+                              elif ch['type']=='WordBoundary': words.append({'text':ch['text'],'start':ch['offset']/1e7,'end':(ch['offset']+ch['duration'])/1e7})
+                      length=MP3(out/'voice.tmp').info.length
+                      assert words and length>0 and norm(''.join(w['text'] for w in words))==norm(text)
+                      assert all(0<=w['start']<w['end']<=length+.05 for w in words)
+                      assert all(a['start']<=b['start'] for a,b in zip(words,words[1:]))
+                      break
+                  except Exception:
+                      (out/'voice.tmp').unlink(missing_ok=True)
+                      if attempt: raise
+                      await asyncio.sleep(3)
+              (out/'voice.tmp').replace(out/'voice.mp3')
+              # Map source lines to actual word boundaries, refusing ambiguous boundary splits.
+              cues=[]; j=0
+              for line in lines:
+                  k=j; acc=''
+                  while j<len(words) and len(acc)<len(norm(line)):
+                      acc+=norm(words[j]['text']); j+=1
+                  assert acc==norm(line) and j>k,(line,acc)
+                  cues.append({'start':words[k]['start'],'end':min(length,words[j-1]['end']),'text':line})
+              assert j==len(words)
+              for a,b in zip(cues,cues[1:]): a['end']=min(a['end'],b['start'])
+              assert all(c['end']>c['start'] for c in cues)
+              (out/'captions.srt').write_text('\n\n'.join(f'{i}\n{stamp(c["start"])} --> {stamp(c["end"])}\n{c["text"]}' for i,c in enumerate(cues,1))+'\n',encoding='utf-8')
+              (out/'words.json').write_text(json.dumps(words,ensure_ascii=False,indent=2),encoding='utf-8')
+              (out/'cues.json').write_text(json.dumps(cues,ensure_ascii=False,indent=2),encoding='utf-8')
+              (out/'voice.json').write_text(json.dumps({'voice':voice,'rate':rate,'duration':length,'word_count':len(words),'cue_count':len(cues),'version':version('edge-tts'),'audio_sha256':hashlib.sha256((out/'voice.mp3').read_bytes()).hexdigest(),'source_sha256':hashlib.sha256(src.read_bytes()).hexdigest(),'timing':'same synthesis stream WordBoundary metadata, not forced alignment','commercial_rights':'pending'},indent=2),encoding='utf-8')
+              print((out/'voice.json').read_text())
+          if __name__=='__main__': asyncio.run(main())
+          PY
+          cat > narration.txt <<'TXT'
+          你有没有过这样的经历？
+          明明正在读书，手机屏幕突然亮起。
+          你知道应该继续读，却还是忍不住看了一眼。
+          注意力有两种工作方式：一种由我们主动选择，另一种被突然的刺激吸引。
+          通知的亮光和声音，可能让注意力从书本转向手机。
+          想要把注意力留给重要的事，可以先关闭不必要的提醒。
+          真正重要的不是永远不分心，而是知道自己把注意力交给了什么。
+          TXT
+          mkdir -p output
+          timeout 100s python tts.py narration.txt output
+          cp narration.txt tts.py output/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thvf-rc2-voice
+          path: output/
+          retention-days: 3
