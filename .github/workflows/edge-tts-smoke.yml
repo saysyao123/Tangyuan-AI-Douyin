@@ -19,14 +19,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m pip install --disable-pip-version-check --retries 1 --timeout 15 edge-tts
+          python -m pip install --disable-pip-version-check --retries 1 --timeout 15 edge-tts==7.4.1 mutagen
           mkdir -p output
           python -m pip show edge-tts > output/version.txt
           for voice in Yunxi Yunyang; do
             timeout 50s edge-tts --voice "zh-CN-${voice}Neural" --text '你有没有想过，为什么很多互联网产品，明明免费，却能赚那么多钱？其实早在近两百年前，就有人想明白了这件事。' --write-media "output/${voice}.mp3" --write-subtitles "output/${voice}.srt"
             test -s "output/${voice}.mp3"
             test -s "output/${voice}.srt"
-            ffprobe -v error -show_entries format=duration,size -of json "output/${voice}.mp3" > "output/${voice}.json"
+            python -c 'import json,sys,os; from mutagen.mp3 import MP3; p=sys.argv[1]; a=MP3(p); assert a.info.length > 0; print(json.dumps({"duration":a.info.length,"size":os.path.getsize(p),"sample_rate":a.info.sample_rate}))' "output/${voice}.mp3" | tee "output/${voice}.json"
           done
       - uses: actions/upload-artifact@v4
         if: always()
