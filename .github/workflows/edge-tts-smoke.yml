@@ -22,9 +22,8 @@ jobs:
           python -m pip install --disable-pip-version-check --retries 1 --timeout 15 edge-tts==7.4.1 mutagen
           mkdir -p output
           python -m pip show edge-tts > output/version.txt
-          python -c 'import asyncio,json,edge_tts; v=asyncio.run(edge_tts.list_voices()); z=[x for x in v if x["Locale"].lower().startswith("zh-")]; print(json.dumps({"total":len(v),"chinese":z},ensure_ascii=False,indent=2))' | tee output/voice_catalog.json
-          for voice in Yunxi Yunyang; do
-            timeout 50s edge-tts --voice "zh-CN-${voice}Neural" --text '你有没有想过，为什么很多互联网产品，明明免费，却能赚那么多钱？其实早在近两百年前，就有人想明白了这件事。' --write-media "output/${voice}.mp3" --write-subtitles "output/${voice}.srt"
+          for voice in Yunxi; do
+            timeout 50s edge-tts --voice "zh-CN-${voice}Neural" --rate=-5% --text '为什么有些生意，明明赔钱卖东西，却能赚大钱？一八三三年，纽约的主流报纸，一份卖六美分。二十三岁的印刷商本杰明戴伊，却把自己的太阳报，卖到了一美分。他印得越多，亏得越多。可他的目标，根本不是靠卖报赚钱。低价报纸吸引了大量读者，而读者的注意力，又可以卖给广告商。创办第一年，广告收入就超过了卖报的亏损。到了次年年底，太阳报宣称每天发行五千份，成为纽约第一大报。今天，免费软件和短视频平台，也可以采用类似的商业逻辑。当你不再为内容付出金钱，你的注意力，可能就是这门生意里真正的商品。' --write-media "output/${voice}.mp3" --write-subtitles "output/${voice}.srt"
             test -s "output/${voice}.mp3"
             test -s "output/${voice}.srt"
             python -c 'import json,sys,os; from mutagen.mp3 import MP3; p=sys.argv[1]; a=MP3(p); assert a.info.length > 0; print(json.dumps({"duration":a.info.length,"size":os.path.getsize(p),"sample_rate":a.info.sample_rate}))' "output/${voice}.mp3" | tee "output/${voice}.json"
@@ -32,7 +31,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: edge-tts-smoke
+          name: attention-merchants-001
           path: output/
-          retention-days: 1
+          retention-days: 3
           if-no-files-found: warn
