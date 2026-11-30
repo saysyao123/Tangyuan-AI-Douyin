@@ -1,0 +1,37 @@
+name: Edge TTS smoke test
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths: ['.github/workflows/edge-tts-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  synthesize:
+    if: github.head_ref == 'test/edge-tts-smoke-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install and synthesize
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --retries 1 --timeout 15 edge-tts
+          mkdir -p output
+          python -m pip show edge-tts > output/version.txt
+          for voice in Yunxi Yunyang; do
+            timeout 50s edge-tts --voice "zh-CN-${voice}Neural" --text '你有没有想过，为什么很多互联网产品，明明免费，却能赚那么多钱？其实早在近两百年前，就有人想明白了这件事。' --write-media "output/${voice}.mp3" --write-subtitles "output/${voice}.srt"
+            test -s "output/${voice}.mp3"
+            test -s "output/${voice}.srt"
+            ffprobe -v error -show_entries format=duration,size -of json "output/${voice}.mp3" > "output/${voice}.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: edge-tts-smoke
+          path: output/
+          retention-days: 1
+          if-no-files-found: warn
