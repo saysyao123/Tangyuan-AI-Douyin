@@ -1,0 +1,5 @@
+{
+  "voice": "zh-CN-YunxiNeural",
+  "rate": "+50%",
+  "boundary": "WordBoundary"
+}

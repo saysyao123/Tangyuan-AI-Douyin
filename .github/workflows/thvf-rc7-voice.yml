@@ -1,0 +1,47 @@
+name: THVF voice candidate
+on:
+  push:
+    branches: [test/thvf-rc7-voice-20261130]
+    paths:
+      - '.github/workflows/thvf-rc7-voice.yml'
+      - 'thvf-voice/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thvf-voice-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  voice:
+    if: github.ref == 'refs/heads/test/thvf-rc7-voice-20261130'
+    timeout-minutes: 7
+    runs-on: ubuntu-latest
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned voice dependencies
+        run: python -m pip install --disable-pip-version-check --retries 1 --timeout 15 -r thvf-voice/tts/requirements.txt
+      - name: Synthesize and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/thvf-voice"
+          timeout 220s python thvf-voice/scripts/tts.py synthesize thvf-voice/tts/narration.txt thvf-voice/config/voice.json "$dest"
+          python thvf-voice/scripts/tts.py verify thvf-voice/tts/narration.txt "$dest"
+          cp thvf-voice/tts/narration.txt "$dest/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thvf-voice-${{ github.sha }}
+          path: ${{ runner.temp }}/thvf-voice/
+          retention-days: 3
+          if-no-files-found: error
