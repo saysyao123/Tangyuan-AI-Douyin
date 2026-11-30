@@ -81,6 +81,11 @@ jobs:
           mkdir -p output
           timeout 100s python tts.py narration.txt output
           cp narration.txt tts.py output/
+          mkdir -p output/upstream_gif
+          BASE='https://raw.githubusercontent.com/saysyao123/Tangyuan-AI-Douyin/0dd4b497e8cb190e95b7a1d08328ec47574b429c/07_VIDEO_PRODUCTION_MAIN/GPT_NATIVE_GIF_VIDEO_SKILL_V1'
+          for p in scripts/gif_to_video.py START_WEB.md SKILL.md references/QA.md; do
+            curl -fsSL --max-time 20 "$BASE/$p" -o "output/upstream_gif/$(basename "$p")"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: thvf-rc2-voice
