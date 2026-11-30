@@ -1,4 +1,4 @@
-name: THVF RC2 word-boundary voice regression
+name: THVF Attention 001 V3 Yunxi +50% test
 on:
   pull_request:
     branches: [main]
@@ -10,7 +10,7 @@ jobs:
   voice:
     if: github.head_ref == 'test/thvf-rc2-voice-20261130'
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
       - uses: actions/setup-python@v5
         with:
@@ -33,7 +33,7 @@ jobs:
           async def main():
               src=pathlib.Path(sys.argv[1]); out=pathlib.Path(sys.argv[2]); out.mkdir(parents=True,exist_ok=True)
               lines=[s.strip() for s in src.read_text(encoding='utf-8').splitlines() if s.strip()]
-              text=''.join(lines); voice='zh-CN-YunxiNeural'; rate='-5%'
+              text=''.join(lines); voice='zh-CN-YunxiNeural'; rate='+50%'
               for attempt in range(2):
                   words=[]
                   try:
@@ -70,24 +70,58 @@ jobs:
           if __name__=='__main__': asyncio.run(main())
           PY
           cat > narration.txt <<'TXT'
-          你有没有过这样的经历？
-          明明正在读书，手机屏幕突然亮起。
-          你知道应该继续读，却还是忍不住看了一眼。
-          注意力有两种工作方式：一种由我们主动选择，另一种被突然的刺激吸引。
-          通知的亮光和声音，可能让注意力从书本转向手机。
-          想要把注意力留给重要的事，可以先关闭不必要的提醒。
-          真正重要的不是永远不分心，而是知道自己把注意力交给了什么。
+          我最近发现了一件特别有意思的事情。
+          原来，早在将近两百年前，就有人想明白了一个我们今天仍然在使用的商业逻辑。
+          而这一切，居然是从一份赔钱卖的报纸开始的。
+          1833年，美国纽约。
+          那个时候，报纸还不像后来那么普及。
+          一份报纸要卖好几美分，里面写的也大多是政治、金融和商业消息。
+          普通人既不太感兴趣，也舍不得每天花钱去买。
+          但有一个叫本杰明·戴的年轻人，却有了一个不太一样的想法。
+          他想，如果我把报纸卖得特别便宜，便宜到普通人出门的时候，随手就能买上一份，会发生什么？
+          于是，他创办了一份叫《太阳报》的报纸。
+          只卖一美分。
+          而且，他不再只是报道那些严肃的政治新闻，而是开始讲街头巷尾发生的故事，有趣的见闻，离奇的案件，以及普通人的生活。
+          这些内容，让原本不看报纸的人，也开始对报纸产生了兴趣。
+          但这里有一个问题。
+          一美分的售价，甚至不足以覆盖报纸的印刷成本。
+          按照我们通常的理解，卖得越多，岂不是赔得越多？
+          我一开始也觉得，这似乎不是一门好生意。
+          但后来我才发现，本杰明真正想卖的，可能从来就不只是报纸。
+          假设我是一个商人，我开了一家店，想让整个纽约的人都知道我在卖什么。
+          在那个没有电视、没有互联网的年代，我该怎么办？
+          我可以雇人发传单，可以沿街叫卖，也可以到处张贴广告。
+          但如果有一份报纸，每天都有成千上万的人主动购买，而且他们还愿意花时间认真阅读。
+          那么，我只需要付一笔钱，就有机会让这些人看到我的商品。
+          这时候，报纸的价值就发生了变化。
+          它不仅仅是一份商品，更成了连接商家和消费者的渠道。
+          本杰明用低价的报纸，吸引了大量的读者，再把接触这些读者的机会，卖给了广告商。
+          他虽然在报纸的售价上吃了亏，却可以通过广告赚回更多的钱。
+          我觉得，这才是整个故事最有意思的地方。
+          因为在这门生意里，读者的注意力，第一次如此清晰地成为了一种可以交易的商业资源。
+          而当我把这个故事放到今天，再看看我们身边的生活，就会发现一种非常熟悉的感觉。
+          我们可以免费搜索信息，免费看新闻，免费刷短视频，还可以使用各种各样的免费软件。
+          这些东西，背后都需要大量的人力、技术和资金。
+          那么，又是谁在为它们买单呢？
+          很多时候，答案依然是广告商。
+          只不过，两百年前，人们翻开的是一份只卖一美分的报纸。
+          而今天，我们打开的是一部手机。
+          技术变了，媒介变了，内容也变了。
+          但背后的商业逻辑，却并没有发生根本性的变化。
+          先用内容吸引我们的注意力，再把这些注意力转化成商业价值。
+          想到这里，我突然意识到一件事。
+          我们每天都在关注自己花了多少钱，却很少认真计算，自己究竟花掉了多少注意力。
+          钱花掉了，还可以再赚回来。
+          可那些已经过去的时间，却没有办法重新拥有。
+          所以，有时候我也会问自己一个问题。
+          当我习惯性地拿起手机，打开一个软件的时候。
+          究竟是我主动选择了想看的内容，还是有人早就想好了，希望我去看些什么？
           TXT
           mkdir -p output
-          timeout 100s python tts.py narration.txt output
+          timeout 150s python tts.py narration.txt output
           cp narration.txt tts.py output/
-          mkdir -p output/upstream_gif
-          BASE='https://raw.githubusercontent.com/saysyao123/Tangyuan-AI-Douyin/0dd4b497e8cb190e95b7a1d08328ec47574b429c/07_VIDEO_PRODUCTION_MAIN/GPT_NATIVE_GIF_VIDEO_SKILL_V1'
-          for p in scripts/gif_to_video.py START_WEB.md SKILL.md references/QA.md; do
-            curl -fsSL --max-time 20 "$BASE/$p" -o "output/upstream_gif/$(basename "$p")"
-          done
       - uses: actions/upload-artifact@v4
         with:
-          name: thvf-rc2-voice
+          name: thvf-attention-001-v3-yunxi50
           path: output/
           retention-days: 3
