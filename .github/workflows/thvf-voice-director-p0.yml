@@ -27,18 +27,31 @@ jobs:
       - name: Install RC7 voice dependencies
         run: |
           python -m pip install --disable-pip-version-check --retries 1 --timeout 15 -r thvf-voice/tts/requirements.txt
-          ffmpeg -version | head -1
-      - name: B director then A identical-text baseline
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            python -m pip install --disable-pip-version-check --retries 1 --timeout 15 imageio-ffmpeg==0.6.0
+            mkdir -p "$RUNNER_TEMP/voice-bin"
+            ln -s "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$RUNNER_TEMP/voice-bin/ffmpeg"
+            export PATH="$RUNNER_TEMP/voice-bin:$PATH"
+            echo "$RUNNER_TEMP/voice-bin" >> "$GITHUB_PATH"
+          fi
+          command -v ffmpeg
+          ffmpeg -version
+      - name: A identical-text baseline
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/director"
           mkdir -p "$root"
-          timeout 300s python thvf-voice/director/director.py thvf-voice/director/fixture.json "$root/B" --cache "$RUNNER_TEMP/director-cache"
-          timeout 120s python thvf-voice/scripts/tts.py synthesize "$root/B/narration.txt" thvf-voice/config/voice.json "$root/A"
-          python thvf-voice/scripts/tts.py verify "$root/B/narration.txt" "$root/A"
-          cp "$root/B/narration.txt" "$root/A/"
+          python -c 'import json,sys; from pathlib import Path; p=json.loads(Path("thvf-voice/director/fixture.json").read_text()); Path(sys.argv[1]).write_text("\n".join(r["text"] for r in p["segments"])+"\n",encoding="utf-8")' "$root/narration.txt"
+          timeout 120s python thvf-voice/scripts/tts.py synthesize "$root/narration.txt" thvf-voice/config/voice.json "$root/A"
+          python thvf-voice/scripts/tts.py verify "$root/narration.txt" "$root/A"
+          cp "$root/narration.txt" "$root/A/"
           ffmpeg -nostdin -v error -i "$root/A/voice.mp3" -af loudnorm=I=-16:TP=-1.5:LRA=11 -ar 24000 -ac 1 "$root/A/listen-only.wav"
           # A listening copy is separate; never reuse its original SRT for that copy.
+      - name: B director with actual voice
+        run: |
+          set -euo pipefail
+          timeout 300s python thvf-voice/director/director.py thvf-voice/director/fixture.json "$RUNNER_TEMP/director/B" --cache "$RUNNER_TEMP/director-cache"
       - name: Reassemble cache and verify repair isolation
         run: |
           set -euo pipefail
