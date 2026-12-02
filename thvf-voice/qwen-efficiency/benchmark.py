@@ -17,6 +17,21 @@ def readwav(raw):
         assert len(data)>SR and len(data)%2==0
         return data
 def splitwav(raw):
+    # qwentts.cpp src/audio-io.h emits a 44-byte live header with both
+    # sizes set to 0x7fffffff. Match the ENTIRE fixed mono PCM16 header,
+    # not just RIFF magic, and reject unexpected framing.
+    header=struct.pack("<4sI4s4sIHHIIHH4sI",b"RIFF",0x7fffffff,b"WAVE",b"fmt ",16,1,1,SR,SR*2,2,16,b"data",0x7fffffff)
+    if raw.startswith(header):
+        starts=[0]; pos=len(header)
+        while True:
+            i=raw.find(header,pos)
+            if i<0:break
+            assert i%2==0,"unaligned live header"
+            starts.append(i);pos=i+len(header)
+        chunks=[raw[x+44:y] for x,y in zip(starts,starts[1:]+[len(raw)])]
+        for c in chunks:
+            assert len(c)>SR and len(c)%2==0,"invalid live PCM"
+        return chunks
     i=0;result=[]
     while i<len(raw):
         assert raw[i:i+4]==b"RIFF" and raw[i+8:i+12]==b"WAVE",f"invalid WAV boundary at {i}"
@@ -40,7 +55,8 @@ def cli(lines,speaker,ident,resident=False):
         p=subprocess.run(args,input=("\n".join(lines)+"\n").encode(),stdout=subprocess.PIPE,stderr=log,check=True,timeout=260)
     elapsed=time.monotonic()-t
     chunks=splitwav(p.stdout)
-    assert len(chunks)==len(lines)
+    assert len(chunks)==len(lines),f"Expected {len(lines)} clips, received {len(chunks)}"
+    assert all(any(chunks[i]) for i in range(len(chunks))),"silent clip"
     rows=[]
     for i,(text,data) in enumerate(zip(lines,chunks),1):
         f=OUT/f"{ident}-{i}.wav";writewav(f,data)
