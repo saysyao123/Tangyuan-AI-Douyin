@@ -1,0 +1,57 @@
+name: THVF Voice Director P0 candidate
+on:
+  push:
+    branches: [experiment/thvf-voice-director-p0-20261203]
+    paths:
+      - 'thvf-voice/director/**'
+      - '.github/workflows/thvf-voice-director-p0.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/thvf-voice-director-p0-20261203'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unit tests
+        run: python -m unittest discover -s thvf-voice/director -p 'test_*.py' -v
+      - name: Install RC7 voice dependencies
+        run: |
+          python -m pip install --disable-pip-version-check --retries 1 --timeout 15 -r thvf-voice/tts/requirements.txt
+          ffmpeg -version | head -1
+      - name: B director then A identical-text baseline
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/director"
+          mkdir -p "$root"
+          timeout 300s python thvf-voice/director/director.py thvf-voice/director/fixture.json "$root/B" --cache "$RUNNER_TEMP/director-cache"
+          timeout 120s python thvf-voice/scripts/tts.py synthesize "$root/B/narration.txt" thvf-voice/config/voice.json "$root/A"
+          python thvf-voice/scripts/tts.py verify "$root/B/narration.txt" "$root/A"
+          cp "$root/B/narration.txt" "$root/A/"
+          ffmpeg -nostdin -v error -i "$root/A/voice.mp3" -af loudnorm=I=-16:TP=-1.5:LRA=11 -ar 24000 -ac 1 "$root/A/listen-only.wav"
+          # A listening copy is separate; never reuse its original SRT for that copy.
+      - name: Reassemble cache and verify repair isolation
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/director"
+          python thvf-voice/director/director.py thvf-voice/director/fixture.json "$root/repeat" --cache "$RUNNER_TEMP/director-cache"
+          python -c 'import json,sys; from pathlib import Path; q=json.loads((Path(sys.argv[1])/"repeat/qa.json").read_text()); assert all(s["cache_hit"] for s in q["segments"])' "$root"
+          python -c 'import json,sys; from pathlib import Path; p=json.loads(Path("thvf-voice/director/fixture.json").read_text()); p["segments"][2]["rate"]=56; Path(sys.argv[1]).write_text(json.dumps(p,ensure_ascii=False))' "$RUNNER_TEMP/repair.json"
+          timeout 120s python thvf-voice/director/director.py "$RUNNER_TEMP/repair.json" "$root/repair" --cache "$RUNNER_TEMP/director-cache"
+          python -c 'import json,sys; from pathlib import Path; q=json.loads((Path(sys.argv[1])/"repair/qa.json").read_text()); assert [s["cache_hit"] for s in q["segments"]]==[True,True,False,True,True]' "$root"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thvf-director-p0-${{ github.sha }}
+          path: ${{ runner.temp }}/director/
+          retention-days: 3
+          if-no-files-found: warn
