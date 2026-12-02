@@ -15,7 +15,7 @@ assert hashlib.sha256(source.read_bytes()).hexdigest()=="603d02b59021f5c10b43761
 lines=source.read_text().splitlines();assert len(lines)==14
 t=time.monotonic();probe.fetch(variant);prep=time.monotonic()-t
 base=["docker","run","--rm","-i","--network","none","--memory","10g","--cpus","4","--pids-limit","256","--user",f"{os.getuid()}:{os.getgid()}","-v",f"{probe.MODELS}:/models:ro","--workdir","/app","--entrypoint","/app/qwen-tts",probe.IMAGE]
-helptext=subprocess.run(base+["--help"],capture_output=True,timeout=30).stdout.decode(errors="replace")
+helptext=subprocess.run(base+["--help"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=30).stdout.decode(errors="replace")
 (OUT/"cli-help.txt").write_text(helptext)
 assert "--temp" in helptext,"pinned binary lacks documented temperature flag"
 args=base+["--model","/models/talker.gguf","--codec","/models/codec.gguf","--device","CPU","--lang","Chinese","--speaker","dylan","--seed","42","--max-new","420","--temp",temp,"--stream-by-line","-o","-"]
