@@ -1,0 +1,50 @@
+name: THVF Qwen capability comparison
+on:
+  push:
+    branches: [experiment/thvf-qwen-capability-20261203]
+    paths:
+      - '.github/workflows/thvf-qwen-capability.yml'
+      - 'thvf-voice/qwen-capability/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/experiment/thvf-qwen-capability-20261203'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        variant: [q4-small, q8-small, q4-expressive, q4-design]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Provision bounded CPU test
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/qwen-cap" "$RUNNER_TEMP/qwen-models"
+          { uname -a; nproc; free -m; df -h "$RUNNER_TEMP"; } > "$RUNNER_TEMP/qwen-cap/runner.txt"
+          command -v docker
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            python -m pip install --disable-pip-version-check --retries 1 --timeout 15 imageio-ffmpeg==0.6.0
+            mkdir -p "$RUNNER_TEMP/voice-bin"
+            ln -s "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$RUNNER_TEMP/voice-bin/ffmpeg"
+            echo "$RUNNER_TEMP/voice-bin" >> "$GITHUB_PATH"
+          fi
+      - name: Download exact models and verify publisher SHA256
+        run: python thvf-voice/qwen-capability/probe.py fetch "${{ matrix.variant }}"
+      - name: Generate and measure real audio
+        run: python thvf-voice/qwen-capability/probe.py run "${{ matrix.variant }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thvf-qwen-cap-${{ matrix.variant }}-${{ github.sha }}
+          path: ${{ runner.temp }}/qwen-cap/
+          retention-days: 3
+          if-no-files-found: warn
