@@ -1,0 +1,79 @@
+name: THVF Qwen CPU P1 smoke
+on:
+  push:
+    branches: [experiment/thvf-voice-qwen-p1-20261203]
+    paths:
+      - '.github/workflows/thvf-qwen-cpu-p1.yml'
+      - 'thvf-voice/qwen-probe/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cpu-smoke:
+    if: github.ref == 'refs/heads/experiment/thvf-voice-qwen-p1-20261203'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Environment and exact fixture
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/qwen-p1" "$RUNNER_TEMP/qwen-models"
+          python -c 'import json; from pathlib import Path; p=json.loads(Path("thvf-voice/director/fixture.json").read_text()); print(p["segments"][0]["text"])' > "$RUNNER_TEMP/qwen-p1/input.txt"
+          { uname -a; nproc; free -m; df -h "$RUNNER_TEMP"; } > "$RUNNER_TEMP/qwen-p1/runner.txt"
+          command -v docker
+          docker version >> "$RUNNER_TEMP/qwen-p1/runner.txt"
+      - name: Fetch and verify only two model files
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/qwen-models"
+          base="https://huggingface.co/Serveurperso/Qwen3-TTS-GGUF/resolve/main"
+          curl --fail --location --retry 1 --connect-timeout 15 --max-time 180 "$base/qwen-talker-0.6b-customvoice-Q4_K_M.gguf" -o talker.gguf
+          curl --fail --location --retry 1 --connect-timeout 15 --max-time 180 "$base/qwen-tokenizer-12hz-Q8_0.gguf" -o codec.gguf
+          printf '%s\n' 'b3a7e6613d80f8a703c06267fc1e94d48ce91932ab82ab6e31c50f4ca4868e1e  talker.gguf' '1883beeed99348fc35e23dd225e9082f93f6f8c109330a33d935baa8acdbfd94  codec.gguf' | sha256sum -c -
+          sha256sum *.gguf > "$RUNNER_TEMP/qwen-p1/model-sha256.txt"
+      - name: Pull documented CPU image and run offline
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/qwen-p1"
+          image="ghcr.io/serveurpersocom/qwentts.cpp:cpu"
+          timeout 180s docker pull "$image"
+          digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")"
+          test -n "$digest"
+          printf '%s\n' "$digest" > "$out/image-digest.txt"
+          start="$(date +%s)"
+          timeout 300s docker run --rm -i --network none --memory 10g --cpus 4 --pids-limit 256 --user "$(id -u):$(id -g)" -v "$RUNNER_TEMP/qwen-models:/models:ro" -v "$out:/out" --workdir /app --entrypoint /app/qwen-tts "$digest" --model /models/talker.gguf --codec /models/codec.gguf --device CPU --speaker uncle_fu --lang Chinese --seed 42 --max-new 250 -o /out/voice.wav < "$out/input.txt" 2>&1 | tee "$out/inference.log"
+          echo "$(( $(date +%s)-start ))" > "$out/inference-seconds.txt"
+      - name: Verify actual WAV and write evidence
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib,json,os,wave,struct
+          from pathlib import Path
+          out=Path(os.environ["RUNNER_TEMP"])/"qwen-p1"
+          p=out/"voice.wav"
+          with wave.open(str(p),"rb") as w:
+              assert (w.getframerate(),w.getnchannels(),w.getsampwidth())==(24000,1,2)
+              n=w.getnframes(); data=w.readframes(n); duration=n/24000
+          assert len(data)==n*2 and 0.5<duration<20.1
+          peak=max(abs(x[0]) for x in struct.iter_unpack("<h",data))
+          assert peak>100
+          sec=int((out/"inference-seconds.txt").read_text())
+          result={"status":"WAV_SMOKE_PASS_ONLY","model":"0.6B CustomVoice Q4_K_M + codec Q8_0","speaker":"uncle_fu","seed":42,"duration":duration,"inference_wall_seconds":sec,"rtf":sec/duration,"pcm_peak":peak,"audio_sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"asr":"NOT_RUN","alignment":"NOT_RUN","listening":"PENDING","memory_limit_gb":10,"cpu_limit":4}
+          (out/"qa.json").write_text(json.dumps(result,ensure_ascii=False,indent=2))
+          print(json.dumps(result,ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thvf-qwen-p1-${{ github.sha }}
+          path: ${{ runner.temp }}/qwen-p1/
+          retention-days: 3
+          if-no-files-found: warn
