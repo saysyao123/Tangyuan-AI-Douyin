@@ -1,0 +1,55 @@
+name: THVF Qwen independent ASR and efficiency gate
+on:
+  push:
+    branches: [experiment/thvf-qwen-capability-20261203]
+    paths: ['.github/workflows/thvf-qwen-asr.yml','thvf-voice/qwen-asr/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: thvf-director-p0-1a02f8ad12e27952d920dd118a2aa2850acfd166
+          run-id: 46965028121
+          github-token: ${{ github.token }}
+          path: input/baselines
+      - uses: actions/download-artifact@v4
+        with:
+          name: thvf-qwen-cap-q4-small-ae8c372dbe51fa25c07b8e3721f3c0c8a0bec9c6
+          run-id: 46967082972
+          github-token: ${{ github.token }}
+          path: input/q4-small
+      - uses: actions/download-artifact@v4
+        with:
+          name: thvf-qwen-cap-q8-small-ae8c372dbe51fa25c07b8e3721f3c0c8a0bec9c6
+          run-id: 46967082972
+          github-token: ${{ github.token }}
+          path: input/q8-small
+      - uses: actions/download-artifact@v4
+        with:
+          name: thvf-qwen-cap-q4-design-ae8c372dbe51fa25c07b8e3721f3c0c8a0bec9c6
+          run-id: 46967082972
+          github-token: ${{ github.token }}
+          path: input/q4-design
+      - name: Install independent CPU ASR
+        run: python -m pip install --disable-pip-version-check --retries 1 --timeout 20 faster-whisper==1.2.1
+      - name: Score source fidelity and effective generation cost
+        run: python thvf-voice/qwen-asr/audit.py input audit-output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thvf-qwen-asr-${{ github.sha }}
+          path: audit-output/
+          retention-days: 3
+          if-no-files-found: warn
