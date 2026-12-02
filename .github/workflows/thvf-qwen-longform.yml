@@ -1,0 +1,72 @@
+name: THVF selected voices long-form 1.35x validation
+on:
+  push:
+    branches: [experiment/thvf-qwen-capability-20261203]
+    paths:
+      - '.github/workflows/thvf-qwen-longform.yml'
+      - 'thvf-voice/longform/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - voice: V02
+            variant: q4-design
+          - voice: V06
+            variant: q4-small
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned audio processing
+        run: python -m pip install --disable-pip-version-check --retries 1 --timeout 20 imageio-ffmpeg==0.6.0
+      - name: Generate same long-form script with selected voice
+        run: python thvf-voice/longform/generate.py \${{ matrix.voice }} \${{ matrix.variant }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thvf-longform-\${{ matrix.voice }}
+          path: \${{ runner.temp }}/longform/\${{ matrix.voice }}/
+          retention-days: 3
+          if-no-files-found: warn
+  audit:
+    needs: generate
+    if: always() && needs.generate.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: thvf-longform-V02
+          path: input/V02
+      - uses: actions/download-artifact@v4
+        with:
+          name: thvf-longform-V06
+          path: input/V06
+      - name: Install independent ASR
+        run: python -m pip install --disable-pip-version-check --retries 1 --timeout 20 faster-whisper==1.2.1 opencc-python-reimplemented==0.1.7 imageio-ffmpeg==0.6.0
+      - name: Audit transcript fidelity on both speeds
+        run: python thvf-voice/longform/audit.py input audit-output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thvf-longform-asr-audit
+          path: audit-output/
+          retention-days: 3
+          if-no-files-found: warn
