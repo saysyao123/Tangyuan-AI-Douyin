@@ -96,9 +96,32 @@ def master(src,dst):
     if frames(src)!=frames(dst):
         raise ValueError("Mastering changed sample count; timing invalid")
     post=loudness(dst)
-    if not -17 <= float(post["input_i"]) <= -15 or float(post["input_tp"]) > -1:
-        raise ValueError("Mastered loudness outside gate")
-    return {"before":pre,"after":post,"frames":frames(dst)}
+    corrections=[]
+    def accepted(m):
+        return -17 <= float(m["input_i"]) <= -15 and float(m["input_tp"]) <= -1
+    # Resampling/quantization after loudnorm can shift measured loudness.
+    # Correct against measured output rather than trusting filter target.
+    for attempt in range(3):
+        if accepted(post): break
+        current=post
+        gain=-16-float(current["input_i"])
+        peak_cap=-1.5-float(current["input_tp"])
+        gain_filter=f"volume={min(gain,peak_cap):.5f}dB"
+        # When peak headroom prevents sufficient gain, use bounded compression
+        # before gain calibration. No tempo change; enforce frame equality.
+        if gain > peak_cap+0.8 and float(current["input_i"]) < -17:
+            gain_filter="acompressor=threshold=0.125:ratio=3:attack=5:release=80:makeup=1"
+        tmp=dst.with_name(f"correction-{attempt}.wav")
+        command(["ffmpeg","-nostdin","-v","error","-i",str(dst),"-af",gain_filter,"-ar",str(SR),"-ac","1","-c:a","pcm_s16le",str(tmp)])
+        if frames(src)!=frames(tmp):
+            raise ValueError("Correction changed sample count")
+        post=loudness(tmp)
+        corrections.append({"filter":gain_filter,"measured":post})
+        tmp.replace(dst)
+    print(json.dumps({"loudness_before":pre,"loudness_after":post,"corrections":corrections},ensure_ascii=False),flush=True)
+    if not accepted(post):
+        raise ValueError("Mastered loudness outside gate: "+json.dumps(post))
+    return {"before":pre,"after":post,"corrections":corrections,"frames":frames(dst)}
 
 async def run(plan_path, dest, cache):
     plan=tts.load_json(plan_path)
