@@ -1,0 +1,49 @@
+name: THVF voice policy and Yunxi 1.35x fallback smoke
+on:
+  push:
+    branches: [experiment/thvf-qwen-capability-20261203]
+    paths:
+      - '.github/workflows/thvf-voice-policy.yml'
+      - 'thvf-voice/config/voice-policy.json'
+      - 'thvf-voice/config/edge-fallback-135.json'
+      - 'thvf-voice/scripts/tts.py'
+      - 'thvf-voice/longform/script.json'
+      - 'thvf-voice/longform/test_voice_policy.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fallback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unit test selected voice policy
+        run: python -m unittest thvf-voice/longform/test_voice_policy.py -v
+      - name: Install pinned Edge TTS fallback
+        run: python -m pip install --disable-pip-version-check --retries 1 --timeout 20 -r thvf-voice/tts/requirements.txt
+      - name: Prepare same approved public fixture
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=json.loads(Path("thvf-voice/longform/script.json").read_text(encoding="utf-8"))
+          Path("narration.txt").write_text("\n".join(p["segments"])+"\n",encoding="utf-8")
+          PY
+      - name: Generate Yunxi +35% with same-stream WordBoundary
+        run: |
+          set -euo pipefail
+          timeout 220s python thvf-voice/scripts/tts.py synthesize narration.txt thvf-voice/config/edge-fallback-135.json "$RUNNER_TEMP/yunxi-fallback"
+          python thvf-voice/scripts/tts.py verify narration.txt "$RUNNER_TEMP/yunxi-fallback"
+          cp narration.txt "$RUNNER_TEMP/yunxi-fallback/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thvf-yunxi-135-fallback-${{ github.sha }}
+          path: ${{ runner.temp }}/yunxi-fallback/
+          retention-days: 3
+          if-no-files-found: error

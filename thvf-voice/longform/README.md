@@ -1,7 +1,17 @@
 # THVF selected voice long-form gate
 
-User-selected shortlist: V02 = 1.7B VoiceDesign warm host; V06 = 0.6B CustomVoice Dylan. Both receive the exact same original 783-Chinese-character, 11-segment knowledge narration, fixed seed 42, Q4 quantization, pinned qwentts.cpp image, resident stream-by-line generation. V02 reuses the approved warm-host voice description; V06 uses the approved Dylan speaker. No other voice or model changes.
+## User decision (2026-12-03)
 
-Each variant produces the raw 1.0x and pitch-preserving FFmpeg atempo=1.35x full audio, plus copies mastered through the existing THVF loudness gate. Measure model+codec download/image pull, resident TTS wall time, raw and sped-up durations, post-process time, loudness mastering time, RTF and per-segment duration. Model preparation is separated from inference. ASR independently audits both speeds against the exact source; Whisper timestamps are diagnostic only and not production forced alignment.
+The user selected **V06 / Qwen3-TTS 0.6B CustomVoice / Dylan / Q4 / 1.35x** as the default voice for new narration. **Fallback:** Edge TTS Yunxi zh-CN-YunxiNeural, rate +35%, with same-stream WordBoundary. See config/voice-policy.json and config/edge-fallback-135.json.
 
-This remains an isolated public-fixture experiment. No production voice switch, no paid GPU/API, no private manuscript content. Acceptance requires human listening for long-form fatigue, consistent timbre across segment joins, pronunciation, pauses, 1.35x artifacts, ASR diagnostics, and total cold/warm generation cost.
+The user decision does not authorize changing frozen projects. Existing RC15-S1.1 and RC15-S2 audio/SRT/word/cue hashes remain untouched. The old config/voice.json remains Yunxi +50% for the historical RC7 workflow.
+
+## Evidence
+
+Both V02 and V06 received the same 783-Chinese-character, 11-segment narration, fixed seed 42, Q4 quantization and pinned qwentts.cpp image. V06 is the user-selected result. Its preserved run produced 189.36s raw audio, 140.26s at 1.35x, TTS inference 332.51s, and total measured compute 352.51s. The second run also succeeded and produced the same V06 audio hash. 1.35x ASR diagnostic CER was 3.82%.
+
+## Production gate
+
+Qwen long-form generation is demonstrated; production word/character-level alignment is not. Whisper ASR word timestamps in the experiment are diagnostic only, not forced alignment. Never reuse 1.0x timing after atempo=1.35. For a THVF production requiring authoritative SRT/words/cues/line_cues, use V06 only when a validated alignment source can generate those artifacts against the exact final 1.35x waveform. Otherwise route to Yunxi +35% fallback, preserving same-stream WordBoundary.
+
+This remains an isolated implementation branch until the voice router and timeline integration pass actual production regression. No paid GPU/API, no frozen asset changes, and no main merge.

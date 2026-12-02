@@ -1,0 +1,48 @@
+{
+  "schema": "thvf-voice-policy-v1",
+  "approved_at": "2026-12-03",
+  "status": "USER_APPROVED_DEFAULT_PENDING_TIMELINE_INTEGRATION",
+  "scope": "New narration jobs only. Existing frozen projects and accepted audio/timeline assets are immutable.",
+  "primary": {
+    "engine": "qwentts.cpp",
+    "model": "Qwen3-TTS 0.6B CustomVoice",
+    "weights_repository": "Serveurperso/Qwen3-TTS-GGUF",
+    "weights_file": "qwen-talker-0.6b-customvoice-Q4_K_M.gguf",
+    "codec_file": "qwen-tokenizer-12hz-Q8_0.gguf",
+    "quantization": "Q4_K_M",
+    "speaker": "dylan",
+    "seed": 42,
+    "container_image": "ghcr.io/serveurpersocom/qwentts.cpp@sha256:1494df70be8e88011baf5957f37c25814aa6897273ce519cdc604c6afc2a9333",
+    "synthesis_sample_rate_hz": 24000,
+    "native_generation_rate": 1,
+    "delivery_rate": 1.35,
+    "delivery_rate_method": "FFmpeg atempo=1.35 (pitch-preserving post-process)",
+    "decision": "Default first choice for all new narration."
+  },
+  "fallback": {
+    "engine": "edge-tts",
+    "voice": "zh-CN-YunxiNeural",
+    "edge_tts_version": "7.4.1",
+    "rate": "+35%",
+    "timing": "WordBoundary captured from the same synthesis stream",
+    "decision": "Use only when the Qwen primary fails production gates."
+  },
+  "production_gates": {
+    "qwen_must_pass": [
+      "Successful model and weight verification",
+      "Decoded, non-silent, non-truncated final 1.35x audio",
+      "Pronunciation/content audit and human listening",
+      "Loudness and true-peak checks",
+      "SRT/words/cues/line_cues generated against the exact final 1.35x waveform by a validated aligner or timing source"
+    ],
+    "fallback_triggers": [
+      "Qwen model download, startup, inference, or timeout failure",
+      "Malformed, silent, truncated, or unacceptable audio after one bounded repair",
+      "Pronunciation/content or human listening rejection",
+      "No validated timeline/alignment for the final 1.35x waveform"
+    ],
+    "alignment_warning": "Whisper ASR word timestamps in the long-form experiment are diagnostic only; they are not production forced alignment. Never reuse raw 1.0x timestamps after atempo=1.35.",
+    "preserve": "Never regenerate or modify frozen audio, narration, SRT, words, cues, or project hashes."
+  },
+  "cost": "Use existing GitHub Actions standard CPU runners only; no paid GPU/API or additional cash subscription."
+}
