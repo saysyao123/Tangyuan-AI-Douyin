@@ -33,7 +33,7 @@ def energy(data):
         vals.append(math.sqrt(sum(a*a for a in x)/max(1,len(x))))
     return round(sum(v<32768*0.01 for v in vals)*.02,2)
 def main(voice,variant):
-    OUT.mkdir(exist_ok=True);(OUT/voice).mkdir(exist_ok=True)
+    OUT.mkdir(parents=True,exist_ok=True);probe.OUT.mkdir(parents=True,exist_ok=True);probe.MODELS.mkdir(parents=True,exist_ok=True);(OUT/voice).mkdir(exist_ok=True)
     d=OUT/voice
     fixture=json.loads((ROOT/"longform/script.json").read_text(encoding="utf-8"))
     lines=fixture["segments"];assert len(lines)==11 and sum(map(len,lines))==783
