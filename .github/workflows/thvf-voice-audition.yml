@@ -1,0 +1,66 @@
+name: THVF voice blind audition pack
+on:
+  push:
+    branches: [experiment/thvf-qwen-capability-20261203]
+    paths: ['.github/workflows/thvf-voice-audition.yml','thvf-voice/audition/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: thvf-director-p0-1a02f8ad12e27952d920dd118a2aa2850acfd166
+          run-id: 46965028121
+          github-token: ${{ github.token }}
+          path: input/baselines
+      - uses: actions/download-artifact@v4
+        with:
+          name: thvf-qwen-cap-q4-small-ae8c372dbe51fa25c07b8e3721f3c0c8a0bec9c6
+          run-id: 46967082972
+          github-token: ${{ github.token }}
+          path: input/q4-small
+      - uses: actions/download-artifact@v4
+        with:
+          name: thvf-qwen-cap-q8-small-ae8c372dbe51fa25c07b8e3721f3c0c8a0bec9c6
+          run-id: 46967082972
+          github-token: ${{ github.token }}
+          path: input/q8-small
+      - uses: actions/download-artifact@v4
+        with:
+          name: thvf-qwen-cap-q4-design-ae8c372dbe51fa25c07b8e3721f3c0c8a0bec9c6
+          run-id: 46967082972
+          github-token: ${{ github.token }}
+          path: input/q4-design
+      - uses: actions/download-artifact@v4
+        with:
+          name: thvf-qwen-cap-q4-expressive-ae8c372dbe51fa25c07b8e3721f3c0c8a0bec9c6
+          run-id: 46967082972
+          github-token: ${{ github.token }}
+          path: input/q4-expressive
+      - name: Install pinned audio tool
+        run: python -m pip install --disable-pip-version-check --retries 1 --timeout 20 imageio-ffmpeg==0.6.0
+      - name: Build blind audition pack
+        run: python thvf-voice/audition/build.py input audition-output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: THVF-Voice-Blind-Audition
+          path: audition-output/listen/
+          retention-days: 3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: THVF-Voice-Blind-Key
+          path: audition-output/key.json
+          retention-days: 3
+          if-no-files-found: error
