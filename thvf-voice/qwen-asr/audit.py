@@ -1,13 +1,15 @@
 """Independent diagnostic ASR, not human listening or final alignment."""
 import hashlib,json,sys,time,unicodedata,subprocess
 import imageio_ffmpeg
+from opencc import OpenCC
+CC=OpenCC('t2s')
 import numpy as np
 from pathlib import Path
 from difflib import SequenceMatcher
 from faster_whisper import WhisperModel
 from huggingface_hub import HfApi,snapshot_download
 def normalize(s):
-    return "".join(c for c in unicodedata.normalize("NFKC",s).lower() if c.isalnum())
+    return "".join(c for c in CC.convert(unicodedata.normalize("NFKC",s)).lower() if c.isalnum())
 def edit(a,b):
     d=list(range(len(b)+1))
     for i,x in enumerate(a,1):
@@ -25,7 +27,7 @@ def main():
     rev=HfApi().model_info(repo).sha
     loc=snapshot_download(repo_id=repo,revision=rev,allow_patterns=["config.json","model.bin","tokenizer.json","vocabulary.*","preprocessor_config.json"])
     model=WhisperModel(loc,device="cpu",compute_type="int8",cpu_threads=4,num_workers=1,local_files_only=True)
-    write(dst/"asr-model.json",{"repo":repo,"revision":rev,"setup_seconds":round(time.monotonic()-start,2),"compute":"cpu/int8"})
+    write(dst/"asr-model.json",{"repo":repo,"revision":rev,"setup_seconds":round(time.monotonic()-start,2),"compute":"cpu/int8","normalization":"OpenCC t2s + NFKC; homophones still require listening"})
     fixture=json.loads(Path("thvf-voice/director/fixture.json").read_text(encoding="utf-8"))
     full="".join(x["text"] for x in fixture["segments"])
     focus=fixture["segments"][0]["text"]

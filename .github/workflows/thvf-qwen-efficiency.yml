@@ -1,0 +1,32 @@
+name: THVF Qwen resident CPU efficiency
+on:
+  push:
+    branches: [experiment/thvf-qwen-capability-20261203]
+    paths: ['.github/workflows/thvf-qwen-efficiency.yml','thvf-voice/qwen-efficiency/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  efficiency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify existing Q8 model and pinned image
+        run: python thvf-voice/qwen-capability/probe.py fetch q8-small
+      - name: Install audio tooling
+        run: python -m pip install --disable-pip-version-check --retries 1 --timeout 20 imageio-ffmpeg==0.6.0
+      - name: Resident CPU versus cold CLI and two remaining voices
+        run: python thvf-voice/qwen-efficiency/benchmark.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thvf-qwen-efficiency-${{ github.sha }}
+          path: ${{ runner.temp }}/qwen-efficiency/
+          retention-days: 3
+          if-no-files-found: warn
