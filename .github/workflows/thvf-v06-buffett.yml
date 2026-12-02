@@ -1,0 +1,59 @@
+name: THVF V06 historical Buffett private regression audio
+on:
+  push:
+    branches: [test/thvf-v06-buffett-20261203]
+    paths: ['.github/workflows/thvf-v06-buffett.yml','thvf-voice/buffett-regression/**']
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: e579d0180ea5d8a7bec9969b0467f70d8c1d4939
+          path: historical
+          sparse-checkout: thvf-voice/tts/narration.txt
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check --retries 1 --timeout 20 imageio-ffmpeg==0.6.0 mutagen==1.48.1
+      - run: python thvf-voice/buffett-regression/generate.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: buffett-v06-audio
+          path: ${{ runner.temp }}/buffett-v06/
+          retention-days: 3
+          if-no-files-found: error
+  align:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: buffett-v06-audio
+          path: input
+      - run: python -m pip install --disable-pip-version-check --retries 1 --timeout 25 torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install --disable-pip-version-check --retries 1 --timeout 25 qwen-asr==0.0.6 faster-whisper==1.2.1 opencc-python-reimplemented==0.1.7
+      - run: python thvf-voice/buffett-regression/align.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: buffett-v06-alignment
+          path: aligned/
+          retention-days: 3
+          if-no-files-found: warn
