@@ -42,8 +42,14 @@ jobs:
           run-id: 46967082972
           github-token: ${{ github.token }}
           path: input/q4-design
+      - uses: actions/download-artifact@v4
+        with:
+          name: thvf-qwen-cap-q4-expressive-ae8c372dbe51fa25c07b8e3721f3c0c8a0bec9c6
+          run-id: 46967082972
+          github-token: ${{ github.token }}
+          path: input/q4-expressive
       - name: Install independent CPU ASR
-        run: python -m pip install --disable-pip-version-check --retries 1 --timeout 20 faster-whisper==1.2.1
+        run: python -m pip install --disable-pip-version-check --retries 1 --timeout 20 faster-whisper==1.2.1 imageio-ffmpeg==0.6.0
       - name: Score source fidelity and effective generation cost
         run: python thvf-voice/qwen-asr/audit.py input audit-output
       - uses: actions/upload-artifact@v4

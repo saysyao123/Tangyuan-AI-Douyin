@@ -1,5 +1,7 @@
 """Independent diagnostic ASR, not human listening or final alignment."""
-import hashlib,json,sys,time,unicodedata
+import hashlib,json,sys,time,unicodedata,subprocess
+import imageio_ffmpeg
+import numpy as np
 from pathlib import Path
 from difflib import SequenceMatcher
 from faster_whisper import WhisperModel
@@ -28,7 +30,7 @@ def main():
     full="".join(x["text"] for x in fixture["segments"])
     focus=fixture["segments"][0]["text"]
     inputs=[("A",src/"baselines/A/voice.mp3",full,None),("B",src/"baselines/B/voice.wav",full,None)]
-    for folder in ["q4-small","q8-small","q4-design"]:
+    for folder in ["q4-small","q8-small","q4-design","q4-expressive"]:
         base=src/folder
         plan=json.loads((base/"test-plan.json").read_text(encoding="utf-8"))
         results={x["id"]:x for x in json.loads((base/"results.json").read_text(encoding="utf-8"))}
@@ -41,7 +43,10 @@ def main():
         row={"id":ident,"status":"FAILED","human_listening":"PENDING"}
         try:
             if not p.exists(): raise FileNotFoundError(p)
-            seg,info=model.transcribe(str(p),language="zh",beam_size=5,condition_on_previous_text=False,vad_filter=False,word_timestamps=True)
+            pcm=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),"-nostdin","-v","error","-i",str(p),"-ac","1","-ar","16000","-f","f32le","-"],capture_output=True,check=True,timeout=90).stdout
+            audio=np.frombuffer(pcm,dtype="<f4").copy()
+            assert audio.size>0
+            seg,info=model.transcribe(audio,language="zh",beam_size=5,condition_on_previous_text=False,vad_filter=False,word_timestamps=True)
             seg=list(seg)
             observed="".join(s.text for s in seg)
             a,b=normalize(expected),normalize(observed)
