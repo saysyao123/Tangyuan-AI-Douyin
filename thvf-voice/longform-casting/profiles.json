@@ -1,0 +1,72 @@
+{
+  "S02": {
+    "variant": "q4-expressive",
+    "model": "Qwen3-TTS 1.7B CustomVoice Q4_K_M",
+    "speaker": "dylan",
+    "label": "Dylan / 北京青年男声",
+    "design_prompt": null
+  },
+  "S04": {
+    "variant": "q4-small",
+    "model": "Qwen3-TTS 0.6B CustomVoice Q4_K_M",
+    "speaker": "uncle_fu",
+    "label": "Uncle_Fu / 成熟醇厚男声",
+    "design_prompt": null
+  },
+  "S09": {
+    "variant": "q4-design",
+    "model": "Qwen3-TTS 1.7B VoiceDesign Q4_K_M",
+    "speaker": null,
+    "label": "朋友聊天式旁白",
+    "design_prompt": "二十七到三十五岁男性，标准普通话，中低音，轻松自然，像和朋友面对面分享生活感悟。清晰而不端着，提问有好奇心，转折有轻微重音，不要播音腔。"
+  },
+  "S13": {
+    "variant": "q4-small",
+    "model": "Qwen3-TTS 0.6B CustomVoice Q4_K_M",
+    "speaker": "serena",
+    "label": "Serena / 温柔年轻女声",
+    "design_prompt": null
+  },
+  "S12": {
+    "variant": "q4-design",
+    "model": "Qwen3-TTS 1.7B VoiceDesign Q4_K_M",
+    "speaker": null,
+    "label": "清晰理性知识讲解",
+    "design_prompt": "三十五岁男性，标准普通话，声线清晰而有磁性，中等音高，语气理性、有洞察力，节奏明快，逻辑重音清楚，避免夸张和机械朗读。"
+  },
+  "S15": {
+    "variant": "q4-design",
+    "model": "Qwen3-TTS 1.7B VoiceDesign Q4_K_M",
+    "speaker": null,
+    "label": "温暖故事女声",
+    "design_prompt": "三十岁左右女性，标准普通话，温柔沉稳、清晰亲切，音色自然有质感，像给朋友讲述一段有启发的故事。语速明快但不急促。"
+  },
+  "S18": {
+    "variant": "q4-design",
+    "model": "Qwen3-TTS 1.7B VoiceDesign Q4_K_M",
+    "speaker": null,
+    "label": "清爽知性女声",
+    "design_prompt": "二十七到三十五岁女性，标准普通话，清爽知性、有亲和力，声音饱满但不尖锐，语气自然、自信，善于提问和讲解，不要新闻播音腔。"
+  },
+  "S20": {
+    "variant": "q4-expressive",
+    "model": "Qwen3-TTS 1.7B CustomVoice Q4_K_M",
+    "speaker": "aiden",
+    "label": "Aiden / 阳光英语母语男声",
+    "design_prompt": null
+  },
+  "S23": {
+    "variant": "q4-small",
+    "model": "Qwen3-TTS 0.6B CustomVoice Q4_K_M",
+    "speaker": "sohee",
+    "label": "Sohee / 温暖韩语母语女声",
+    "design_prompt": null
+  },
+  "S24": {
+    "variant": "q4-expressive",
+    "model": "Qwen3-TTS 1.7B CustomVoice Q4_K_M",
+    "speaker": "sohee",
+    "label": "Sohee / 温暖韩语母语女声",
+    "design_prompt": null
+  }
+}

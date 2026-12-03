@@ -1,0 +1,150 @@
+name: THVF Qwen 10-voice longform Kazi comparison
+on:
+  push:
+    branches: [experiment/thvf-qwen-longform-kazi-20261203]
+    paths:
+      - '.github/workflows/thvf-qwen-longform-kazi.yml'
+      - 'thvf-voice/longform-casting/**'
+      - 'thvf-voice/longform/script.json'
+      - 'thvf-voice/combo/generate.py'
+      - 'thvf-voice/director/**'
+      - 'thvf-voice/qwen-capability/probe.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+          - voice_id: S02
+          - voice_id: S04
+          - voice_id: S09
+          - voice_id: S13
+          - voice_id: S12
+          - voice_id: S15
+          - voice_id: S18
+          - voice_id: S20
+          - voice_id: S23
+          - voice_id: S24
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned CPU-only generation and scoring dependencies
+        run: |
+          python -m pip install --disable-pip-version-check --retries 1 --timeout 25 \
+            imageio-ffmpeg==0.6.0 faster-whisper==1.2.1 opencc-python-reimplemented==0.1.7 \
+            librosa==0.11.0 sherpa-onnx==2.0.3 mutagen==1.48.1
+      - name: Run contract tests
+        run: python -m unittest discover -s thvf-voice/longform-casting -p 'test_*.py' -v
+      - name: Generate 5 semantic groups x 3 candidates and select stable sequence
+        run: python thvf-voice/longform-casting/generate.py ${{ matrix.voice_id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thvf-longform-${{ matrix.voice_id }}
+          path: ${{ runner.temp }}/longform-casting/${{ matrix.voice_id }}/
+          retention-days: 7
+          if-no-files-found: warn
+  align:
+    needs: generate
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download S02
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: thvf-longform-S02
+          path: input/S02
+      - name: Download S04
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: thvf-longform-S04
+          path: input/S04
+      - name: Download S09
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: thvf-longform-S09
+          path: input/S09
+      - name: Download S13
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: thvf-longform-S13
+          path: input/S13
+      - name: Download S12
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: thvf-longform-S12
+          path: input/S12
+      - name: Download S15
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: thvf-longform-S15
+          path: input/S15
+      - name: Download S18
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: thvf-longform-S18
+          path: input/S18
+      - name: Download S20
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: thvf-longform-S20
+          path: input/S20
+      - name: Download S23
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: thvf-longform-S23
+          path: input/S23
+      - name: Download S24
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: thvf-longform-S24
+          path: input/S24
+      - name: Install Qwen3 ForcedAligner CPU dependencies
+        run: |
+          python -m pip install --disable-pip-version-check --retries 1 --timeout 25 \
+            torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --disable-pip-version-check --retries 1 --timeout 25 \
+            qwen-asr==0.0.6 faster-whisper==1.2.1 opencc-python-reimplemented==0.1.7 \
+            imageio-ffmpeg==0.6.0 soundfile==0.13.1
+      - name: Run exact-audio character alignment and Kazi timeline generation
+        run: python thvf-voice/longform-casting/align.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thvf-longform-10-voice-kazi-final
+          path: |
+            aligned-output/
+            input/
+          retention-days: 7
+          if-no-files-found: warn
