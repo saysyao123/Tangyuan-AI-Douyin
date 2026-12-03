@@ -1,0 +1,53 @@
+name: THVF Qwen all-voice casting 24 profiles
+on:
+  push:
+    branches: [experiment/thvf-qwen-voice-casting-20261203]
+    paths: ['.github/workflows/thvf-qwen-voice-casting.yml','thvf-voice/casting/**']
+permissions:
+  contents: read
+jobs:
+  audition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - variant: q4-small
+            shard: 0
+          - variant: q4-small
+            shard: 1
+          - variant: q4-small
+            shard: 2
+          - variant: q4-expressive
+            shard: 0
+          - variant: q4-expressive
+            shard: 1
+          - variant: q4-expressive
+            shard: 2
+          - variant: q4-design
+            shard: 0
+          - variant: q4-design
+            shard: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned CPU-only dependencies
+        run: python -m pip install --disable-pip-version-check --retries 1 --timeout 25 imageio-ffmpeg==0.6.0 mutagen==1.48.1 faster-whisper==1.2.1 opencc-python-reimplemented==0.1.7
+      - name: Generate comparable auditions and audit transcript
+        run: python thvf-voice/casting/run.py ${{ matrix.variant }} ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: casting-${{ matrix.variant }}-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/casting/*.mp3
+            ${{ runner.temp }}/casting/*.json
+            ${{ runner.temp }}/casting/*.log
+          retention-days: 7
+          if-no-files-found: warn
