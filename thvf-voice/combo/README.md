@@ -18,7 +18,7 @@ This branch tests a Kaikou/Juzu-inspired combination against the frozen V06 Buff
 6. The exact final MP3 decode is independently ASR-audited and aligned with Qwen3-ForcedAligner.
 
 ## Model provenance
-- Speaker model: damo/speech_eres2net_base_sv_zh-cn_3dspeaker_16k, mirrored as the official sherpa-onnx release asset; Apache-2.0 model license. SHA-256 is pinned in generate.py.
+- Speaker model: damo/speech_eres2net_base_sv_zh-cn_3dspeaker_16k, mirrored as the official sherpa-onnx release asset; Apache-2.0 model license. Official release SHA-256 is pinned in generate.py (f1ee61be04000b50392a63442e5dd9feaea7e81dddd494d3647cf1c3d88a1498).
 - ASR: Systran/faster-whisper-small, pinned revision 536b0662742c02347bc0e980a01041f333bce120.
 - Qwen GGUF and container use the same pinned artifacts and weight hashes already recorded by thvf-voice/qwen-capability/probe.py.
 - This test does not assess downstream commercial/publication rights for every model, voice, or generated asset.
