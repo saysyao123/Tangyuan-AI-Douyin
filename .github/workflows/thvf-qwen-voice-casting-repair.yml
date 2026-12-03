@@ -1,0 +1,30 @@
+name: THVF casting retry documentary candidate only
+on:
+  push:
+    branches: [experiment/thvf-qwen-voice-casting-20261203]
+    paths: ['.github/workflows/thvf-qwen-voice-casting-repair.yml','thvf-voice/casting-repair/**']
+permissions:
+  contents: read
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check --retries 1 --timeout 25 imageio-ffmpeg==0.6.0 mutagen==1.48.1 faster-whisper==1.2.1 opencc-python-reimplemented==0.1.7
+      - run: python thvf-voice/casting-repair/run.py q4-design 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: casting-retry-cinematic
+          path: |
+            ${{ runner.temp }}/casting/*.mp3
+            ${{ runner.temp }}/casting/*.json
+            ${{ runner.temp }}/casting/*.log
+          retention-days: 7
+          if-no-files-found: warn
