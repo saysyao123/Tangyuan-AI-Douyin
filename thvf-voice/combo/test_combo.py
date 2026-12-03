@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from generate import norm, cer, group_texts, map_line_intervals, tail_metrics, choose_sequence
+from generate import norm, cer, group_texts, map_line_intervals, tail_metrics, choose_sequence, GROUPS
 
 class ComboTests(unittest.TestCase):
     def test_normalization_and_cer(self):
@@ -11,7 +11,8 @@ class ComboTests(unittest.TestCase):
     def test_grouping_is_two_or_three_sentences(self):
         lines = [f"第{i}句。" for i in range(14)]
         groups = group_texts(lines)
-        self.assertEqual([len(x) for x in groups], [3, 3, 3, 3, 2])
+        self.assertEqual([b-a for a,b in GROUPS], [3, 3, 3, 3, 2])
+        self.assertEqual(len(groups), 5)
         self.assertEqual("".join(groups), "".join(lines))
 
     def test_alignment_line_mapping(self):

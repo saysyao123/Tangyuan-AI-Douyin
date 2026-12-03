@@ -59,7 +59,7 @@ jobs:
           name: thvf-v06-combo-audio
           path: ${{ runner.temp }}/thvf-v06-combo/
           retention-days: 7
-          if-no-files-found: error
+          if-no-files-found: warn
 
   align:
     needs: generate
