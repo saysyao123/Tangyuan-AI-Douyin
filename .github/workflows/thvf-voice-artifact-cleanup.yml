@@ -1,0 +1,56 @@
+name: THVF one-time voice experiment artifact cleanup
+on:
+  push:
+    branches:
+      - maintenance/thvf-voice-artifact-cleanup-20261203
+    paths:
+      - .github/workflows/thvf-voice-artifact-cleanup.yml
+permissions:
+  actions: write
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify exact allowlist, delete, and recheck
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          repo = "saysyao123/Tangyuan-AI-Douyin"
+          base = "https://api.github.com/repos/" + repo
+          groups = json.loads('{"46982696981":[15661357495,15661098747,15661063114],"46978200392":[15659535930,15659446064,15659045578],"46973200861":[15656191115,15655971254],"46973048555":[15655369363],"46972018705":[15655707234],"46972019132":[15656485247],"46968805705":[15652008802],"46968540888":[15652827696],"46967082972":[15654591118,15654542415,15653781957,15651982750],"47036653371":[15690942356,15690556581,15690240434,15689992179,15689758073,15689089644,15688780321,15688392350,15687868055,15687512686,15687507609],"47036557534":[15685238665],"47006278127":[15672900772],"47005741679":[15673475216,15673255365,15672890217,15672420974,15671879005,15671818688,15671808607,15671497002],"46965522424":[15650242308]}')
+          branches = {"experiment/thvf-qwen-capability-20261203", "experiment/thvf-qwen-longform-kazi-20261203", "experiment/thvf-qwen-voice-casting-20261203", "experiment/thvf-voice-qwen-p1-20261203"}
+          def api(path, method="GET"):
+              req = urllib.request.Request(base + path, method=method, headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "THVF-cleanup"})
+              with urllib.request.urlopen(req, timeout=15) as response:
+                  raw = response.read()
+                  return response.status, json.loads(raw) if raw else None
+          targets = []
+          for run, ids in groups.items():
+              _, r = api("/actions/runs/" + run)
+              assert r["head_branch"] in branches and r["status"] == "completed", (run, r["head_branch"], r["status"])
+              _, data = api("/actions/runs/" + run + "/artifacts?per_page=100")
+              assert data["total_count"] <= 100
+              for a in data["artifacts"]:
+                  if a["id"] in ids:
+                      assert a["name"].startswith(("thvf-", "THVF-Voice-", "casting-")), a["name"]
+                      assert "yunxi" not in a["name"].lower()
+                      targets.append((a["id"], a["name"], a["size_in_bytes"]))
+          print("PRECHECK", len(targets), sum(x[2] for x in targets), flush=True)
+          for aid, name, size in targets:
+              status, _ = api("/actions/artifacts/" + str(aid), "DELETE")
+              assert status == 204, status
+              print("DELETED", aid, name, size, flush=True)
+          remaining = []
+          for run, ids in groups.items():
+              _, data = api("/actions/runs/" + run + "/artifacts?per_page=100")
+              remaining.extend(a["id"] for a in data["artifacts"] if a["id"] in ids)
+          print("VERIFIED_REMAINING", remaining, flush=True)
+          assert not remaining
+          _, keep = api("/actions/runs/46982697095/artifacts?per_page=100")
+          print("PRESERVED_YUNXI", any(a["id"] == 15661111416 for a in keep["artifacts"]), flush=True)
+          PY
