@@ -182,6 +182,16 @@ def decode_tempo_16k(path, ffmpeg):
         raise ValueError("Invalid tempo-decoded candidate")
     return np.frombuffer(result.stdout, dtype="<i2").copy()
 
+def decode_tempo_24k(path, ffmpeg):
+    result = subprocess.run(
+        [ffmpeg, "-nostdin", "-v", "error", "-i", str(path), "-af", f"atempo={TEMPO}",
+         "-ar", str(SR), "-ac", "1", "-f", "s16le", "-"],
+        capture_output=True, check=True, timeout=90
+    )
+    if not result.stdout or len(result.stdout) % 2:
+        raise ValueError("Invalid 24 kHz tempo-decoded selected chunk")
+    return np.frombuffer(result.stdout, dtype="<i2").copy()
+
 def candidate_score(row):
     cer_cost = float(row["cer"]) * 100.0
     speaker_cost = (1.0 - float(row["speaker_cosine"])) * 6.0
@@ -377,10 +387,11 @@ def main():
     selected_ids = [x["id"] for x in selected]
     processed, levels, selected_receipts = [], [], []
     for i, row in enumerate(selected, 1):
-        native = read_wav(out / "candidates" / f"{row['id']}.wav", SR)
-        trimmed, trim_info = trim_edges(native)
+        native_path = out / "candidates" / f"{row['id']}.wav"
+        tempo_samples = decode_tempo_24k(native_path, ffmpeg)
+        trimmed, trim_info = trim_edges(tempo_samples)
         levels.append(active_level_dbfs(trimmed))
-        write_wav(out / "selected" / f"group-{i:02d}-native.wav", trimmed, SR)
+        write_wav(out / "selected" / f"group-{i:02d}-tempo135.wav", trimmed, SR)
         selected_receipts.append({**row, **trim_info})
         processed.append(trimmed)
 
