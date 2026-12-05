@@ -1,0 +1,127 @@
+name: THVF Attention 001 V3 Yunxi +50% test
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths: ['.github/workflows/thvf-rc2-voice.yml']
+permissions:
+  contents: read
+jobs:
+  voice:
+    if: github.head_ref == 'test/thvf-rc2-voice-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install and run isolated voice module
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --retries 1 --timeout 15 edge-tts==7.4.1 mutagen
+          cat > tts.py <<'PY'
+          import asyncio, json, hashlib, pathlib, sys, re, unicodedata
+          import edge_tts
+          from mutagen.mp3 import MP3
+          from importlib.metadata import version
+          def norm(s):
+              return ''.join(c for c in unicodedata.normalize('NFKC',s) if c.isalnum())
+          def stamp(t):
+              ms=round(t*1000); h,ms=divmod(ms,3600000); m,ms=divmod(ms,60000); s,ms=divmod(ms,1000)
+              return f'{h:02d}:{m:02d}:{s:02d},{ms:03d}'
+          async def main():
+              src=pathlib.Path(sys.argv[1]); out=pathlib.Path(sys.argv[2]); out.mkdir(parents=True,exist_ok=True)
+              lines=[s.strip() for s in src.read_text(encoding='utf-8').splitlines() if s.strip()]
+              text=''.join(lines); voice='zh-CN-YunxiNeural'; rate='+50%'
+              for attempt in range(2):
+                  words=[]
+                  try:
+                      with (out/'voice.tmp').open('wb') as f:
+                          async for ch in edge_tts.Communicate(text,voice,rate=rate,boundary='WordBoundary').stream():
+                              if ch['type']=='audio': f.write(ch['data'])
+                              elif ch['type']=='WordBoundary': words.append({'text':ch['text'],'start':ch['offset']/1e7,'end':(ch['offset']+ch['duration'])/1e7})
+                      length=MP3(out/'voice.tmp').info.length
+                      assert words and length>0 and norm(''.join(w['text'] for w in words))==norm(text)
+                      assert all(0<=w['start']<w['end']<=length+.05 for w in words)
+                      assert all(a['start']<=b['start'] for a,b in zip(words,words[1:]))
+                      break
+                  except Exception:
+                      (out/'voice.tmp').unlink(missing_ok=True)
+                      if attempt: raise
+                      await asyncio.sleep(3)
+              (out/'voice.tmp').replace(out/'voice.mp3')
+              # Map source lines to actual word boundaries, refusing ambiguous boundary splits.
+              cues=[]; j=0
+              for line in lines:
+                  k=j; acc=''
+                  while j<len(words) and len(acc)<len(norm(line)):
+                      acc+=norm(words[j]['text']); j+=1
+                  assert acc==norm(line) and j>k,(line,acc)
+                  cues.append({'start':words[k]['start'],'end':min(length,words[j-1]['end']),'text':line})
+              assert j==len(words)
+              for a,b in zip(cues,cues[1:]): a['end']=min(a['end'],b['start'])
+              assert all(c['end']>c['start'] for c in cues)
+              (out/'captions.srt').write_text('\n\n'.join(f'{i}\n{stamp(c["start"])} --> {stamp(c["end"])}\n{c["text"]}' for i,c in enumerate(cues,1))+'\n',encoding='utf-8')
+              (out/'words.json').write_text(json.dumps(words,ensure_ascii=False,indent=2),encoding='utf-8')
+              (out/'cues.json').write_text(json.dumps(cues,ensure_ascii=False,indent=2),encoding='utf-8')
+              (out/'voice.json').write_text(json.dumps({'voice':voice,'rate':rate,'duration':length,'word_count':len(words),'cue_count':len(cues),'version':version('edge-tts'),'audio_sha256':hashlib.sha256((out/'voice.mp3').read_bytes()).hexdigest(),'source_sha256':hashlib.sha256(src.read_bytes()).hexdigest(),'timing':'same synthesis stream WordBoundary metadata, not forced alignment','commercial_rights':'pending'},indent=2),encoding='utf-8')
+              print((out/'voice.json').read_text())
+          if __name__=='__main__': asyncio.run(main())
+          PY
+          cat > narration.txt <<'TXT'
+          我最近发现了一件特别有意思的事情。
+          原来，早在将近两百年前，就有人想明白了一个我们今天仍然在使用的商业逻辑。
+          而这一切，居然是从一份赔钱卖的报纸开始的。
+          1833年，美国纽约。
+          那个时候，报纸还不像后来那么普及。
+          一份报纸要卖好几美分，里面写的也大多是政治、金融和商业消息。
+          普通人既不太感兴趣，也舍不得每天花钱去买。
+          但有一个叫本杰明·戴的年轻人，却有了一个不太一样的想法。
+          他想，如果我把报纸卖得特别便宜，便宜到普通人出门的时候，随手就能买上一份，会发生什么？
+          于是，他创办了一份叫《太阳报》的报纸。
+          只卖一美分。
+          而且，他不再只是报道那些严肃的政治新闻，而是开始讲街头巷尾发生的故事，有趣的见闻，离奇的案件，以及普通人的生活。
+          这些内容，让原本不看报纸的人，也开始对报纸产生了兴趣。
+          但这里有一个问题。
+          一美分的售价，甚至不足以覆盖报纸的印刷成本。
+          按照我们通常的理解，卖得越多，岂不是赔得越多？
+          我一开始也觉得，这似乎不是一门好生意。
+          但后来我才发现，本杰明真正想卖的，可能从来就不只是报纸。
+          假设我是一个商人，我开了一家店，想让整个纽约的人都知道我在卖什么。
+          在那个没有电视、没有互联网的年代，我该怎么办？
+          我可以雇人发传单，可以沿街叫卖，也可以到处张贴广告。
+          但如果有一份报纸，每天都有成千上万的人主动购买，而且他们还愿意花时间认真阅读。
+          那么，我只需要付一笔钱，就有机会让这些人看到我的商品。
+          这时候，报纸的价值就发生了变化。
+          它不仅仅是一份商品，更成了连接商家和消费者的渠道。
+          本杰明用低价的报纸，吸引了大量的读者，再把接触这些读者的机会，卖给了广告商。
+          他虽然在报纸的售价上吃了亏，却可以通过广告赚回更多的钱。
+          我觉得，这才是整个故事最有意思的地方。
+          因为在这门生意里，读者的注意力，第一次如此清晰地成为了一种可以交易的商业资源。
+          而当我把这个故事放到今天，再看看我们身边的生活，就会发现一种非常熟悉的感觉。
+          我们可以免费搜索信息，免费看新闻，免费刷短视频，还可以使用各种各样的免费软件。
+          这些东西，背后都需要大量的人力、技术和资金。
+          那么，又是谁在为它们买单呢？
+          很多时候，答案依然是广告商。
+          只不过，两百年前，人们翻开的是一份只卖一美分的报纸。
+          而今天，我们打开的是一部手机。
+          技术变了，媒介变了，内容也变了。
+          但背后的商业逻辑，却并没有发生根本性的变化。
+          先用内容吸引我们的注意力，再把这些注意力转化成商业价值。
+          想到这里，我突然意识到一件事。
+          我们每天都在关注自己花了多少钱，却很少认真计算，自己究竟花掉了多少注意力。
+          钱花掉了，还可以再赚回来。
+          可那些已经过去的时间，却没有办法重新拥有。
+          所以，有时候我也会问自己一个问题。
+          当我习惯性地拿起手机，打开一个软件的时候。
+          究竟是我主动选择了想看的内容，还是有人早就想好了，希望我去看些什么？
+          TXT
+          mkdir -p output
+          timeout 150s python tts.py narration.txt output
+          cp narration.txt tts.py output/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thvf-attention-001-v3-yunxi50
+          path: output/
+          retention-days: 3
