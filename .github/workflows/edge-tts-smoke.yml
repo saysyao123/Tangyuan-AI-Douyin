@@ -1,0 +1,35 @@
+name: Public media fetch test
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths: ['.github/workflows/edge-tts-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  assets:
+    if: github.head_ref == 'test/edge-tts-smoke-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch public source assets
+        run: |
+          mkdir -p output
+          curl -fL --max-time 30 -A 'TangyuanVideoResearch/1.0 (public historical media)' 'https://upload.wikimedia.org/wikipedia/commons/1/1a/New_York_Wall_Street_1834.jpg' -o output/wall1834.jpg || true
+          curl -fL --max-time 45 'https://videos.pexels.com/video-files/6279142/6279142-uhd_3840_2160_30fps.mp4' -o /tmp/phone.mp4 || true
+          if [ -s /tmp/phone.mp4 ]; then
+            python -m pip install --retries 1 imageio-ffmpeg
+            FFMPEG=$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')
+            "$FFMPEG" -hide_banner -loglevel error -y -i /tmp/phone.mp4 -t 6 -vf scale=1280:-2 -an -c:v libx264 -preset fast -crf 21 output/phone.mp4
+          fi
+          ls -lh output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: attention-public-media
+          path: output/
+          retention-days: 1
+          if-no-files-found: warn
