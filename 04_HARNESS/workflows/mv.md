@@ -19,6 +19,7 @@ Stage-specific JIT：
 - Stage-entry machine enforcement：`rules/mv_stage_entry_checklist.md`
 - Human decision boundary：`rules/mv_human_gates.md`
 - Stage 4/6/7/8：`rules/mv_editing.md`
+- Stage 4/7/8B（候选试验，不是正式 Gate）：[音乐动作表与相邻镜审读](../rules/mv_music_action_review.md)
 - Stage 5 first-frame set QA：`rules/mv_first_frame_qa.md`
 - Stage 5/6 character / I2V：`rules/ai_video.md`
 - Stage 7.5/8：`rules/mv_source_normalization.md`
@@ -214,6 +215,8 @@ Natural Beat 是语义/情绪单元，不是 5 秒配额。
 # Stage 4｜Director Concept + Production Allocation
 
 JIT：`rules/mv_editing.md` + `rules/mv_first_frame_qa.md`。
+
+若启用候选试验，在生成首帧前按 [音乐动作表](../rules/mv_music_action_review.md) 标注动作落点、停留与相邻镜的出入状态，并用低成本预览确认连起来看得懂。沿用锁定的音频时间轴。
 
 ### Work
 定义：
@@ -446,6 +449,8 @@ Priority：
 → `EDIT_PREVIEW_QA_PASS`。
 
 画面节奏问题默认只回 Stage 8B；clean source 不足才回 6/7。
+
+候选试验的镜头对照仅作为内部证据：先静音确认动作与物件连续性，再带原声看切点和停留；无结论不晋升，不替代现有 WEB rough-cut 和 HG04。
 
 ---
 
