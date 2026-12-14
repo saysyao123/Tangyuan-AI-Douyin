@@ -1,7 +1,7 @@
 name: THVF voice candidate
 on:
   push:
-    branches: [test/thvf-rc7-voice-20261130]
+    branches: [test/thvf-rc7-voice-20261214-plus22]
     paths:
       - '.github/workflows/thvf-rc7-voice.yml'
       - 'thvf-voice/**'
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   voice:
-    if: github.ref == 'refs/heads/test/thvf-rc7-voice-20261130'
+    if: github.ref == 'refs/heads/test/thvf-rc7-voice-20261214-plus22'
     timeout-minutes: 7
     runs-on: ubuntu-latest
     env:
